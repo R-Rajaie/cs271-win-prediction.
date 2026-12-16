@@ -24,7 +24,7 @@ The project asks whether the history of a League of Legends match adds informati
 |---|---|---|---|---|
 | Logistic regression (gold + minute) | 0.5482 | 0.7919 | 0.7095 | 0.1859 |
 | Logistic regression (all features) | 0.5297 | 0.8068 | 0.7207 | 0.1791 |
-| MLP (all features), mean ± SD of 3 seeds | 0.5238 ± 0.0002 | 0.8109 ± 0.0003 | 0.7234 ± 0.0002 | 0.1770 ± 0.0001 |
+| MLP (all features), mean ± SD of 3 seeds | 0.5238 ± 0.0002 | 0.8109 ± 0.0002 | 0.7232 ± 0.0003 | 0.1770 ± 0.0001 |
 
 Lower is better for log loss and Brier score; higher is better for AUC and accuracy.
 
@@ -44,7 +44,7 @@ Accuracy:
 |---|---|---|---|---|---|---|
 | Logistic regression (gold + minute) | 0.644 | 0.702 | 0.747 | 0.771 | 0.785 | 0.772 |
 | Logistic regression (all features) | 0.636 | 0.703 | 0.758 | 0.787 | 0.805 | 0.800 |
-| MLP (all features) | 0.640 | 0.714 | 0.760 | 0.787 | 0.809 | 0.793 |
+| MLP (all features) | 0.640 | 0.713 | 0.760 | 0.787 | 0.808 | 0.795 |
 
 Log loss:
 
@@ -61,7 +61,7 @@ Test games still in progress at each minute: 3,170 (min 5), 3,170 (min 10), 3,15
 - **The MLP beats logistic regression, but only slightly.** The gap is 0.006 in log loss and 0.004 in AUC overall. Most of the predictable signal in the current state is close to linear.
 - **Gold alone gets most of the way.** Gold difference and minute reach an AUC of 0.792, compared with 0.811 for the MLP using every feature.
 - **Early minutes are hard for every model.** At minute 5, AUC is about 0.69 and accuracy about 64%. This is where match history has the most room to help, since the current state carries little information.
-- **Accuracy dips at minute 30.** The games still going at minute 30 are the close ones, which are harder to call from any snapshot.
+- **Accuracy levels off after minute 25.** The games still going at minute 30 are the close ones, which are harder to call from any snapshot.
 - **The MLP is stable across seeds.** Standard deviations are below 0.001 on every metric. It reaches its best validation loss within 1 to 3 epochs, so early stopping ends training after 6 to 8 epochs.
 
 ## Target for the proposed model

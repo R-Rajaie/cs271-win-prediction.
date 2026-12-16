@@ -1,0 +1,392 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc}
+\usepackage[hidelinks]{hyperref}
+\usepackage{cite}
+
+\begin{document}
+
+\title{Calling the Game Early: Does Match History Add Information Beyond the Current State in \textit{League of Legends}?}
+
+\author{\IEEEauthorblockN{Ryan Rajaie}
+\IEEEauthorblockA{Department of Computer Science\\
+San Jos\'e State University\\
+San Jos\'e, CA, USA}}
+
+\maketitle
+
+\begin{abstract}
+Several win-probability models for esports use sequence architectures, which assume that the course of a match carries information about its outcome beyond the current game state. Few studies compare such models with a snapshot model trained on the same data. This paper makes that comparison for ranked \textit{League of Legends}. From 10,255 ranked Solo/Duo matches on patches 16.17 and 16.18, collected through the Riot Games API, 238,939 per-minute game states were built from 20 blue-minus-red features. Three snapshot models (two logistic regressions and a multilayer perceptron) that see only minute $t$ were compared with a two-layer GRU that reads minutes 1 through $t$, using identical features, splits and test rows. The GRU achieved the lowest test log loss (0.5350, against 0.5373 for the strongest snapshot model) and the best calibration (expected calibration error 0.006). In a bootstrap over test matches, the GRU's advantage over the MLP was small and significant (0.0027, 95\% CI [0.0002, 0.0051]), and its advantage over the all-features logistic regression was not significant (0.0024, 95\% CI [$-$0.0008, 0.0054]). Most of the late-game difference between the GRU and the MLP appears to come from the MLP's poorer fit after minute 15. The results suggest that the per-minute state contains most of the information about the winner that these features can provide, and that match history adds little to it.
+\end{abstract}
+
+\begin{IEEEkeywords}
+esports analytics, win prediction, recurrent neural networks, calibration, League of Legends
+\end{IEEEkeywords}
+
+\section{Introduction}
+
+Sports broadcasts often show a live estimate of each team's chance to win, and esports broadcasts have adopted the same idea. \textit{League of Legends} is a five-versus-five online game in which teams collect gold, experience and objectives over a match that usually lasts 25 to 35 minutes. Riot Games publishes a timeline for every ranked match that records each player's statistics once per minute along with timestamped events such as kills, towers and dragons~\cite{riot}. Each match can therefore be viewed as a sequence of game states.
+
+Two kinds of models can produce a win probability from these data. A \emph{snapshot} model predicts the winner from the state at a single minute, such as the gold difference or the number of towers taken. A \emph{sequence} model, such as a recurrent neural network, reads every minute so far and can in principle also use whether a lead is growing or shrinking. Players and commentators often describe matches in terms of momentum, which implies that the history of a match matters. If it does, a sequence model should outperform a snapshot model given the same features. If it does not, the two should perform about equally.
+
+A team that is ahead tends to extend its lead, a pattern players call snowballing. Snowballing by itself does not imply that history matters, since a large lead is already part of the current state and predicts a win on its own. The question studied here is therefore whether, once the current state is known, the earlier course of the match still helps predict the winner. Formally, with $Y$ the event that the blue team wins and $S_t$ the observed state at minute $t$, the null hypothesis is that the state is a sufficient statistic for the outcome:
+\begin{equation}
+H_0:\; P(Y=1 \mid S_t) = P(Y=1 \mid S_1, S_2, \ldots, S_t).
+\label{eq:h0}
+\end{equation}
+If $H_0$ holds, the best snapshot model and the best sequence model should reach the same log loss on held-out matches.
+
+Prior work reports good results for both kinds of model, but each study evaluates its own model on its own data, so the two have not been compared directly. The paper contributes the following:
+\begin{itemize}
+\item a controlled comparison of snapshot and sequence models trained on the same ranked matches, features and match-level split, and scored on identical test rows;
+\item evaluation by log loss and calibration at every minute rather than accuracy alone, including a fixed cohort of long matches that separates predictability from changes in which matches are still running;
+\item a paired bootstrap over test matches that attaches a confidence interval to every model difference;
+\item a dataset sampled across all ranked tiers rather than only professional or top-tier play.
+\end{itemize}
+
+In the experiments, the GRU had the lowest log loss and the best calibration, but its margin over the strongest snapshot model was about 0.002 in log loss and was not statistically different from zero on this test set.
+
+\section{Related Work}
+
+\textit{Comparability:} Bunker and Susnjak reviewed machine learning for match-result prediction in team sports and found that studies use such different data and evaluation methods that their results are hard to compare~\cite{bunker}. Esports research has the same problem.
+
+\textit{Pre-match prediction:} Semenov et al.\ found that \textit{Dota 2} hero drafts carry some information about the winner~\cite{semenov}, and Do et al.\ reached 75.1\% accuracy on ranked \textit{League of Legends} matches from players' experience with their chosen champions~\cite{do}. These results set a ``minute zero'' baseline for in-game models.
+
+\textit{Snapshot in-game prediction:} Yang, Qin and Lei raised \textit{Dota 2} accuracy from about 71.5\% before the match to 93.7\% by minute 40~\cite{yang}. Hodge et al.\ predicted live professional \textit{Dota 2} matches with up to 85\% accuracy after five minutes~\cite{hodge}. Junior and Campelo found that LightGBM performed best on \textit{League of Legends} partway through a match, at 81.62\% accuracy, while simpler models performed better early~\cite{junior}.
+
+\textit{Sequence models:} Silva, Pappa and Chaimowicz reported 64\% to 84\% accuracy with recurrent networks on professional matches~\cite{silva}. Jung and Kim trained RNN, LSTM and GRU models and reported over 91\% accuracy~\cite{jung}. Da Silva and Lopes used a temporal convolutional network with attention on Challenger matches and reached a ROC AUC of 0.821 at 15 minutes and 0.872 at 20 minutes~\cite{dasilva}. They list the absence of a direct comparison with competitive external baselines as a main limitation of their work.
+
+\textit{Calibration:} Guo et al.\ showed that modern neural networks tend to be overconfident and that temperature scaling corrects much of this~\cite{guo}, and Kim, Lee and Chung applied confidence calibration to MOBA win prediction~\cite{kim}.
+
+\textit{Gap:} None of these studies trains a snapshot and a sequence model on the same matches and scores them at the same minutes. Without that comparison, a sequence model's accuracy could come entirely from the current state that it also sees. Most studies also report accuracy without confidence intervals or calibration, and most \textit{League of Legends} studies use professional~\cite{silva} or top-tier~\cite{dasilva} matches.
+
+\section{Methodology}
+
+\subsection{Research Design}
+
+The snapshot and history models differ only in what they can see. A snapshot model sees the game at minute $t$, while a history model reads minutes 1 through $t$. Both use the same matches, features, train/validation/test split and metrics. Fig.~\ref{fig:pipeline} summarizes the process. If the history model predicts held-out matches better than every snapshot model, the earlier course of the match carries information that the current state does not.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners=2pt, align=center, font=\scriptsize, minimum height=7mm, inner sep=2pt},
+  arr/.style={-{Stealth[length=1.6mm]}, thin},
+  node distance=3.2mm]
+\node[box, text width=40mm] (collect) {\textbf{Collect}: 21,860 ranked matches\\from 2,017 seed players (Riot API)};
+\node[box, text width=40mm, below=of collect] (filter) {\textbf{Filter}: patches 16.17--16.18,\\NA/EUW/KR, no remakes: 10,255};
+\node[box, text width=40mm, below=of filter] (states) {\textbf{Per-minute states}: 238,939 rows,\\minutes 1 to 25, 20 features};
+\node[box, text width=40mm, below=of states] (split) {\textbf{Split by match}: 7,178 / 1,538 / 1,539};
+\node[box, text width=33mm, below left=4mm and -14mm of split] (snap) {\textbf{Snapshot models}\\(minute $t$ only)\\LR (gold), LR (all), MLP};
+\node[box, text width=33mm, below right=4mm and -14mm of split] (hist) {\textbf{History model}\\(minutes 1 to $t$)\\2-layer GRU};
+\node[box, text width=58mm, anchor=north] (eval) at ($(snap.south)!0.5!(hist.south) + (0,-5mm)$) {\textbf{Score on identical test rows}: log loss, Brier,\\AUC, accuracy, calibration; by minute, cohort, tier};
+\node[box, text width=58mm, below=of eval, fill=orange!12] (boot) {\textbf{Bootstrap over test matches}: 95\% CI of the\\log-loss gap; history helps only if CI excludes 0};
+\draw[arr] (collect) -- (filter);
+\draw[arr] (filter) -- (states);
+\draw[arr] (states) -- (split);
+\draw[arr] (split.south) -- ++(0,-1.5mm) -| (snap.north);
+\draw[arr] (split.south) -- ++(0,-1.5mm) -| (hist.north);
+\draw[arr] (snap.south) -- (snap.south |- eval.north);
+\draw[arr] (hist.south) -- (hist.south |- eval.north);
+\draw[arr] (eval) -- (boot);
+\end{tikzpicture}
+\caption{Research process. Both kinds of model use the same split and are scored on the same test rows, so the comparison differs only in access to history.}
+\label{fig:pipeline}
+\end{figure}
+
+Because the per-minute data contain no player positions, vision information or ability cooldowns, a gain from history could also come from game information that the snapshot does not observe. The comparison is therefore between history and the observable per-minute state, which is also what a deployed model built on public data would have available.
+
+\subsection{Data Collection}
+
+All data come from the official Riot Games API~\cite{riot}. League-V4 and League-Exp-V4 endpoints were used to list ranked players by tier and division on the North America (NA), Europe West (EUW) and Korea (KR) servers. The ladder was divided into four tier groups: low (Iron to Silver), mid (Gold to Platinum), high (Emerald to Diamond) and elite (Master to Challenger). Seed players were sampled evenly over the divisions within each group, giving 2,017 seed players, about 500 per group. For each seed player, the 20 most recent Ranked Solo/Duo matches were downloaded with Match-V5, together with their timelines. The raw scrape contains 21,860 matches from patches 14.19 to 16.18. No account identifiers or player names are kept in the processed data.
+
+\subsection{Filtering}
+
+Riot changes champion and item balance with every patch, so mixing many patches would combine matches played under different conditions. Only game versions 16.17 and 16.18 were kept; the API reports versions in this form, and Riot released them publicly as patches 26.17 and 26.18 in 2026. They were the two most recent patches at the time of collection and the two with the most matches in the sample; the data are therefore a snapshot of the game at that point and not of the current patch. The filters were applied in this order:
+\begin{enumerate}
+\item matches from other patches were removed (11,438), leaving 10,422;
+\item matches from other regions or with a missing timeline, winner or player were removed (3), leaving 10,419;
+\item each match is stored once even when it was reached through several seed players; it receives the most common tier group among the seed players in it, with ties assigned to the lower group;
+\item remakes, matches ended by an early surrender vote because a player was absent at the start, were removed (164), leaving 10,255 matches.
+\end{enumerate}
+A further 109 matches (1.1\%) ended in a surrender before minute 15. Riot allows a unanimous surrender from 3 minutes 30 seconds when a teammate is away from the game; these matches are not remakes and were kept.
+Patch 16.18 contributes 6,703 matches and 16.17 contributes 3,552. Table~\ref{tab:data} shows the region and tier composition. Although each tier group started with the same number of seed players, elite matches make up 51\% of the data and low-tier matches only 12\%, probably because lower-ranked players play less often, so fewer of their 20 most recent matches fall inside the two patches.
+
+\begin{table}[t]
+\centering
+\caption{Matches by region and tier group}
+\label{tab:data}
+\begin{tabular}{lrrrrr}
+\toprule
+Region & Low & Mid & High & Elite & Total \\
+\midrule
+NA & 365 & 624 & 776 & 1,796 & 3,561 \\
+KR & 647 & 520 & 555 & 1,766 & 3,488 \\
+EUW & 263 & 648 & 668 & 1,627 & 3,206 \\
+\midrule
+Total & 1,275 & 1,792 & 1,999 & 5,189 & 10,255 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Per-Minute States and Features}
+
+For every minute $t$ from 1 to 25 at which a match is still running (that is, $60{,}000\,t$ ms is before the match ends), one row describes the game at that minute. It uses the timeline frame for minute $t$ and only events with timestamps at or before $60{,}000\,t$ ms, so events after minute $t$ cannot enter the row. One exception remains: in 33 rows (0.01\%), the match ended less than a minute after minute $t$ and the timeline's last frame, recorded at the end of the match, is the only frame for minute $t$. Excluding the 5 such rows in the test set changes no model's test log loss by more than 0.0001. An automated test enforces this: for randomly sampled matches and minutes, the timeline is truncated after minute $t$ and the features are recomputed, and the two results must be identical. The test passed on all 2,319 sampled match-minutes.
+
+Every feature is the blue team's value minus the red team's, so a positive value means blue is ahead (Table~\ref{tab:features}). First blood, first tower and dragon soul are coded $+1$ for blue, $-1$ for red and 0 if they have not yet happened. The kill feature counts every death on the opposing team, including the occasional death to a tower or monster with no enemy champion credited, so a separate death count would be redundant. The label is whether blue won. Two features carry no information in this sample: Atakhan was removed from the game in Patch 26.1, so that feature is always zero, and no elder dragon was killed before minute 25 in any match. They were kept to match the planned feature set, and standardization leaves them as constant zero inputs. Game length and every field from the end-of-match summary are excluded, because surrender timing makes game length a source of leakage. The final dataset has 238,939 rows.
+
+\begin{table}[t]
+\centering
+\caption{Features (all blue minus red)}
+\label{tab:features}
+\begin{tabular}{p{2.1cm}p{5.6cm}}
+\toprule
+Group & Features \\
+\midrule
+Economy and experience & total gold, total XP, champion level sum, lane CS, jungle CS \\
+Combat & kills, first blood \\
+Structures & towers, inhibitors, turret plates, first tower \\
+Neutral objectives & dragons, elder dragons, void grubs, Rift Heralds, Barons, Atakhan, dragon soul \\
+Vision & wards placed, wards killed \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Matches last 27.8 minutes at the median, so the number of matches still running falls over the game: 10,255 at minute 1, 10,138 at minute 15, 9,528 at minute 16 (surrender becomes available at 15 minutes), 8,895 at minute 20 and 6,926 at minute 25. Blue wins 48.7\% of matches. Excluding exact ties, the team ahead in gold wins 63.8\% of matches at minute 5 and 77.4\% at minute 20.
+
+\subsection{Splits}
+
+The matches were split by match into training (7,178), validation (1,538) and test (1,539) sets, stratified on the label with a fixed seed. Every minute of a match therefore lands in the same set, and no model is evaluated on a match it was trained on. All three sets keep the 48.7\% blue win rate. The test set contains 36,004 match-minutes. Features are standardized with statistics fit on the training rows only.
+
+\subsection{Models}
+
+\textit{Snapshot models:} Three snapshot models see a single row (the 20 features plus the minute):
+\begin{itemize}
+\item \emph{LR (gold + minute)}: logistic regression on gold difference and minute, used as a simple baseline;
+\item \emph{LR (all features)}: logistic regression on all 21 inputs;
+\item \emph{MLP}: a multilayer perceptron with two hidden layers of 64 ReLU units, planned as the main control. It was included because a history model that beat only the logistic regressions might be benefiting from its nonlinearity rather than from history.
+\end{itemize}
+
+\textit{History model:} A two-layer GRU~\cite{cho} with 64 hidden units reads a match one minute at a time, using the same 21 inputs per step, and a linear head outputs a win probability after each minute. Because the GRU is unidirectional, its prediction at minute $t$ depends only on minutes 1 through $t$, and every one of its predictions lines up with a row that the snapshot models also predict. A GRU was preferred to an LSTM because it is smaller at the same hidden size, and to a Transformer because sequences are short (at most 25 steps) and the dataset is small. Matches shorter than 25 minutes are padded, and a mask removes padded steps from both the loss and the scoring, so padding cannot reveal when a match ends.
+
+\subsection{Evaluation}
+
+All models are scored on the same 36,004 test rows. The primary metric is log loss, which rewards probabilities that are both accurate and well calibrated. The Brier score, ROC AUC, accuracy at a 0.5 threshold and expected calibration error (ECE, 10 equal-width bins) are also reported, and reliability diagrams were inspected. Long matches contribute more rows than short ones, so metrics are computed at minutes 5, 10, 15, 20 and 25 as well as pooled over all rows.
+
+The population of running matches shrinks over the game. To prevent that change from appearing as a change in predictability, all metrics are also computed on the fixed cohort of 1,047 test matches that last past minute 25. Results are reported by tier group as well, since elite matches make up half the data.
+
+To decide whether history helps, each neural model's predictions are averaged over its three seeds, and the difference in log loss between two models is computed. The test matches are then resampled 1,000 times with replacement (a bootstrap over matches, not rows, because minutes of the same match are strongly correlated~\cite{efron}) to obtain a 95\% percentile confidence interval for the difference. The planned test compares the GRU with the MLP: history is counted as useful only if that interval excludes zero. Because 1,539 test matches may be too few to detect a small difference, the intervals are reported in full. The intervals describe sampling variation in the test set; variation from training is addressed only by averaging three seeds.
+
+\section{Experiments}
+
+
+The data pipeline is written in Python and reads the raw Match-V5 files directly. The logistic regressions use scikit-learn (L-BFGS, default $L_2$ penalty with $C=1$). The MLP and GRU use PyTorch and are trained with Adam~\cite{kingma} on binary cross-entropy at a learning rate of $10^{-3}$, with mini-batches of 512 rows for the MLP and 128 matches for the GRU. For the GRU, the loss is averaged over all unpadded minutes in a batch. Training stops once validation log loss has not improved for five epochs, and the weights from the best epoch are restored. Each neural model is trained with seeds 0, 1 and 2. The MLP has 5,633 parameters and the GRU 41,729. Early stopping ended MLP training after 7 to 10 epochs and GRU training after 12 to 20.
+
+
+Training ran on a CPU, taking under 30 seconds per seed for either model. Before the test set was scored, the rebuilt dataset was checked against the planned counts (matches, rows, split sizes, blue win rate and the region-by-tier table), all of which matched.
+
+
+\section{Results}
+
+\subsection{Overall Performance}
+
+Table~\ref{tab:overall} reports pooled test performance. The GRU scores best on every metric, by small margins. Its log loss of 0.5350 is 0.0024 below the all-features logistic regression and 0.0027 below the MLP, and the MLP does not improve on the linear model overall. All three models that use the full feature set clearly outperform the gold-only baseline, so the other features add information beyond gold.
+
+\begin{table}[t]
+\centering
+\caption{Pooled test performance (36,004 rows, 1,539 matches)}
+\label{tab:overall}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccccc}
+\toprule
+Model & Log loss & Brier & AUC & Acc.\ (\%) & ECE \\
+\midrule
+LR (gold + minute) & 0.5462 & 0.1852 & 0.795 & 71.3 & 0.026 \\
+LR (all features) & 0.5373 & 0.1819 & 0.800 & 71.5 & 0.017 \\
+MLP & 0.5376 & 0.1821 & 0.799 & 71.5 & 0.011 \\
+GRU & \textbf{0.5350} & \textbf{0.1810} & \textbf{0.801} & \textbf{71.7} & \textbf{0.006} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Performance by Minute}
+
+Fig.~\ref{fig:logloss} shows log loss over the course of a match. Log loss falls for every model as the game goes on, from about 0.64 at minute 5 to between 0.41 and 0.43 at minute 25. The ranking of the snapshot models changes over time. The MLP is the better of the two full-feature snapshot models at minute 1 and from minute 4 to minute 11, the all-features logistic regression is better from minute 12 onward, and by minute 25 the MLP is 0.013 behind it. At most minutes the GRU is close to whichever snapshot model is better at that minute.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_logloss.pdf}
+\caption{Test log loss by minute, over all test matches still running at that minute.}
+\label{fig:logloss}
+\end{figure}
+
+
+\subsection{Fixed Cohort of Long Matches}
+
+Because the set of running matches changes over time, part of the improvement in Fig.~\ref{fig:logloss} could come from short, one-sided matches dropping out. Table~\ref{tab:cohort} repeats the analysis on the 1,047 test matches that last past minute 25. Early predictions are less accurate for these matches: at minute 5 every model's log loss is near 0.67, close to the 0.693 of an uninformative prediction, and it reaches 0.41 to 0.43 only at minute 25. The improvement over time therefore holds within a fixed set of matches and is not only a result of shorter matches ending. Within this cohort, the all-features logistic regression is the best or tied for best model from minute 10 onward, and the GRU is never clearly better than it.
+
+\begin{table}[t]
+\centering
+\caption{Test log loss on the fixed cohort of 1,047 matches lasting past minute 25}
+\label{tab:cohort}
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{rcccc}
+\toprule
+Min. & LR (gold) & LR (all) & MLP & GRU \\
+\midrule
+5 & \textbf{0.6676} & 0.6697 & 0.6789 & 0.6741 \\
+10 & 0.6419 & \textbf{0.6360} & 0.6448 & 0.6432 \\
+15 & 0.6063 & \textbf{0.5904} & 0.6004 & 0.5989 \\
+20 & 0.5402 & \textbf{0.5195} & 0.5250 & 0.5195 \\
+25 & 0.4352 & \textbf{0.4139} & 0.4271 & 0.4149 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Bootstrap Comparisons}
+
+Table~\ref{tab:boot} reports the planned MLP-versus-GRU comparison together with two comparisons involving the all-features logistic regression, which were added after the per-minute results showed it to be the strongest snapshot model late in the game. Fig.~\ref{fig:gap} shows the MLP-minus-GRU gap at every minute. Positive values mean the GRU has lower log loss. No correction for multiple comparisons was applied to the per-minute or per-tier intervals.
+
+\begin{table}[t]
+\centering
+\caption{Log-loss differences with 95\% bootstrap CIs (1,000 resamples of test matches)}
+\label{tab:boot}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lccc}
+\toprule
+Comparison & Gap & 95\% CI & Excl.\ 0 \\
+\midrule
+MLP $-$ GRU, all rows & $+0.0027$ & $[+0.0002,\ +0.0051]$ & yes \\
+LR (all) $-$ GRU, all rows & $+0.0024$ & $[-0.0008,\ +0.0054]$ & no \\
+LR (all) $-$ MLP, all rows & $-0.0003$ & $[-0.0041,\ +0.0032]$ & no \\
+\midrule
+MLP $-$ GRU, minute 5 & $-0.0011$ & $[-0.0050,\ +0.0028]$ & no \\
+MLP $-$ GRU, minute 10 & $+0.0030$ & $[-0.0009,\ +0.0067]$ & no \\
+MLP $-$ GRU, minute 15 & $+0.0028$ & $[-0.0009,\ +0.0070]$ & no \\
+MLP $-$ GRU, minute 20 & $+0.0044$ & $[-0.0009,\ +0.0092]$ & no \\
+MLP $-$ GRU, minute 25 & $+0.0122$ & $[+0.0035,\ +0.0213]$ & yes \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_gap.pdf}
+\caption{Log-loss gap between the MLP control and the GRU at each minute, with 95\% bootstrap confidence intervals over test matches.}
+\label{fig:gap}
+\end{figure}
+
+Against the MLP, the planned control, the GRU's advantage over all rows is 0.0027 with a 95\% interval of [0.0002, 0.0051]. The interval excludes zero, so the pre-specified criterion is met, although the lower bound is close to zero. At individual minutes the gap is positive from about minute 8 onward and increases late in the game, but its interval includes zero at minutes 5, 10, 15 and 20. It excludes zero at minute 18, where the lower bound is just above zero, and at minutes 23 to 25, and at minute 4 it excludes zero in the MLP's favor. With 25 uncorrected intervals, about one would be expected to exclude zero by chance even with no true difference, so the isolated results at minutes 4 and 18 carry little weight; the run from minute 23 to 25 is more consistent.
+
+Against the all-features logistic regression, the GRU's advantage is about the same size (0.0024), but the interval of [$-$0.0008, 0.0054] includes zero. The logistic regression and the MLP do not differ significantly from each other (gap $-$0.0003). The significant result against the MLP therefore does not extend to the strongest snapshot model.
+
+The per-minute curves suggest a reason. Late in the game, the GRU's advantage over the MLP is similar in size to the logistic regression's advantage over the MLP (Fig.~\ref{fig:logloss}). At minute 25, for example, the logistic regression and the GRU reach 0.4139 and 0.4149, while the MLP reaches 0.4271. Much of the late-game gap therefore seems to reflect weaker MLP performance once fewer and more even matches remain, rather than information the GRU obtains from history.
+
+\subsection{Tier Groups}
+
+Table~\ref{tab:tier} breaks results down by tier group. The GRU has the lowest log loss in every group, but the MLP-minus-GRU interval excludes zero only for the mid group. In the elite group, which holds half the test matches, the two models are nearly equal (gap 0.0003). The groups also appear to differ in difficulty, with high-tier matches the easiest to predict and low-tier matches the hardest, but no intervals were computed for these between-group differences. The three smaller groups have only 189 to 290 test matches each, so all tier results are uncertain.
+
+\begin{table}[t]
+\centering
+\caption{Pooled test log loss by tier group, with the MLP $-$ GRU gap and its 95\% CI}
+\label{tab:tier}
+\setlength{\tabcolsep}{2.4pt}
+\begin{tabular}{lrcccc}
+\toprule
+Tier & Matches & LR (all) & MLP & GRU & MLP $-$ GRU \\
+\midrule
+Low & 189 & 0.5518 & 0.5544 & 0.5498 & $+0.0046$ $[-0.0022,\ +0.0119]$ \\
+Mid & 290 & 0.5292 & 0.5344 & 0.5281 & $+0.0063$ $[+0.0005,\ +0.0120]$ \\
+High & 281 & 0.5202 & 0.5196 & 0.5156 & $+0.0040$ $[-0.0012,\ +0.0091]$ \\
+Elite & 779 & 0.5432 & 0.5413 & 0.5411 & $+0.0003$ $[-0.0031,\ +0.0038]$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Calibration and Stability}
+
+Reliability diagrams (not shown) indicate that all models are reasonably well calibrated, which is expected for models trained on log loss. The GRU is the best calibrated, with an ECE of 0.006 against 0.011 for the MLP and 0.017 for the all-features logistic regression, so no post-hoc temperature scaling~\cite{guo} was needed. The GRU also varies less across seeds: its three single-seed test log losses range from 0.5355 to 0.5359, while the MLP's range from 0.5370 to 0.5409. Averaging the MLP's predictions over seeds reduced this variation.
+
+
+\section{Discussion}
+
+\subsection{Interpretation}
+
+The results are consistent with the observable per-minute state being close to a sufficient statistic for the outcome. Under~\eqref{eq:h0}, a model with access to history should do no better than the best snapshot model. The observed margin of the GRU over the logistic regression, about 0.002 in log loss, is not statistically different from zero. The GRU's margin over the MLP is significant but small, and it appears to come mostly from the MLP's weaker late-game performance. Across the match, the GRU performs about as well as the better of the two full-feature snapshot models at each minute and is slightly better calibrated.
+
+These results do not rule out momentum in \textit{League of Legends}. Any momentum effect is either already reflected in the per-minute state (gold, experience and objectives) or too small to detect with about 1,500 test matches. The results also fit the distinction made in the introduction between snowballing and history: leads tend to grow, but their growth is visible in the state itself.
+
+\subsection{The Control Model}
+
+The MLP was planned as the main control because it allows nonlinear effects without access to history. It performed worse than expected late in the game, and it has about one seventh of the GRU's parameters (5,633 against 41,729). A history model that outperforms only this control may be benefiting from capacity or from a better late-game fit. The comparison with the all-features logistic regression, the strongest snapshot model late in the game, is the more conservative test, although it was not planned in advance. In that comparison, the GRU's advantage was not statistically significant.
+
+\subsection{Limitations}
+
+\textit{Sample size:} The test set has 1,539 matches. The pooled intervals are 0.005 to 0.007 wide, so a true advantage of 0.001 to 0.002 in log loss could exist without being detectable. More matches from newer patches would narrow these intervals.
+
+\textit{Unobserved state:} The features omit player positions, vision maps, item completions, ability and summoner-spell cooldowns, and objective respawn timers. History could act as a proxy for some of these, so a positive result would have been ambiguous between momentum and hidden state. Since the result was close to null, this ambiguity matters less here, but adding event-derived timers to the snapshot models would make the comparison stronger.
+
+\textit{Population:} The data cover two patches and three regions of ranked Solo/Duo play and lean toward elite matches. Matches reached through the same seed player share a player and are not fully independent, so the bootstrap over matches may understate uncertainty; a bootstrap clustered by seed player would be more conservative. The findings apply to these two patches and may not hold after later balance changes.
+
+\textit{Granularity and models:} One-minute frames cannot capture momentum within a single fight. Only one configuration of each neural model was trained, without hyperparameter search, and stronger snapshot models such as gradient-boosted trees~\cite{junior} or snapshot models with hand-built trend features were not tested.
+
+\section{Conclusion}
+
+This paper tested whether the history of a \textit{League of Legends} match adds information about the winner beyond the current state, using a controlled comparison of snapshot and sequence models on 10,255 ranked matches. All models were trained on identical features and splits and scored on identical test rows with log loss, calibration and a bootstrap over matches. A two-layer GRU that reads the full match history had the best log loss (0.5350) and the best calibration (ECE 0.006), but its margin over the strongest snapshot model, an all-features logistic regression, was 0.0024 and not statistically significant. Its significant margin over the MLP control (0.0027, 95\% CI [0.0002, 0.0051]) appears to come mostly from the MLP's weaker performance late in the game. With these features and this sample, match history added little information about the winner beyond the current state.
+
+For live win probability, these results suggest that a snapshot model with a reasonable feature set performs nearly as well as a recurrent model, and it is simpler to train and interpret. Future work could collect more matches to narrow the confidence intervals, test gradient-boosted and trend-feature snapshot baselines, add proxies for hidden state such as objective timers, use a bootstrap clustered by seed player, and use equivalence testing to check whether any remaining effect of history is negligible.
+
+\begin{thebibliography}{99}
+
+\bibitem{riot}
+Riot Games, ``Riot Developer Portal: API documentation (League-V4, League-Exp-V4, Match-V5).'' [Online]. Available: \url{https://developer.riotgames.com/apis}. Accessed: Sep. 2026.
+
+\bibitem{bunker}
+R. Bunker and T. Susnjak, ``The application of machine learning techniques for predicting match results in team sport: A review,'' \textit{J. Artif. Intell. Res.}, vol. 73, pp. 1285--1322, 2022.
+
+\bibitem{semenov}
+A. Semenov, P. Romov, S. Korolev, D. Yashkov, and K. Neklyudov, ``Performance of machine learning algorithms in predicting game outcome from drafts in Dota 2,'' in \textit{Analysis of Images, Social Networks and Texts (AIST 2016)}, CCIS vol. 661, Springer, 2017, pp. 26--37.
+
+\bibitem{do}
+T. D. Do, S. I. Wang, D. S. Yu, M. G. McMillian, and R. P. McMahan, ``Using machine learning to predict game outcomes based on player-champion experience in League of Legends,'' in \textit{Proc. 16th Int. Conf. Found. Digit. Games (FDG)}, 2021.
+
+\bibitem{yang}
+Y. Yang, T. Qin, and Y.-H. Lei, ``Real-time eSports match result prediction,'' 2017, \textit{arXiv:1701.03162}.
+
+\bibitem{hodge}
+V. J. Hodge, S. Devlin, N. Sephton, F. Block, P. I. Cowling, and A. Drachen, ``Win prediction in multiplayer esports: Live professional match prediction,'' \textit{IEEE Trans. Games}, vol. 13, no. 4, pp. 368--379, Dec. 2021.
+
+\bibitem{junior}
+J. B. S. Junior and C. E. C. Campelo, ``League of Legends: Real-time result prediction,'' 2023, \textit{arXiv:2309.02449}.
+
+\bibitem{silva}
+A. L. C. Silva, G. L. Pappa, and L. Chaimowicz, ``Continuous outcome prediction of League of Legends competitive matches using recurrent neural networks,'' in \textit{Proc. XVII Brazilian Symp. Comput. Games Digit. Entertain. (SBGames)}, 2018, pp. 639--642.
+
+\bibitem{jung}
+C. Jung and H. K. Kim, ``Win prediction from the snowball effect perspectives,'' in \textit{Proc. IEEE Games, Entertain., Media Conf. (GEM)}, 2022.
+
+\bibitem{dasilva}
+H. de M. A. da Silva and Y. K. Lopes, ``From outcome prediction to advantage construction: A temporal and spatial attribution framework for League of Legends,'' in \textit{Proc. XXV Brazilian Symp. Comput. Games Digit. Entertain. (SBGames)}, 2026, pp. 876--887.
+
+\bibitem{guo}
+C. Guo, G. Pleiss, Y. Sun, and K. Q. Weinberger, ``On calibration of modern neural networks,'' in \textit{Proc. 34th Int. Conf. Mach. Learn. (ICML)}, 2017, pp. 1321--1330.
+
+\bibitem{kim}
+D.-H. Kim, C. Lee, and K.-S. Chung, ``A confidence-calibrated MOBA game winner predictor,'' in \textit{Proc. IEEE Conf. Games (CoG)}, 2020.
+
+\bibitem{cho}
+K. Cho, B. van Merri\"enboer, C. Gulcehre, D. Bahdanau, F. Bougares, H. Schwenk, and Y. Bengio, ``Learning phrase representations using RNN encoder-decoder for statistical machine translation,'' in \textit{Proc. Conf. Empirical Methods Natural Lang. Process. (EMNLP)}, 2014, pp. 1724--1734.
+
+\bibitem{kingma}
+D. P. Kingma and J. Ba, ``Adam: A method for stochastic optimization,'' in \textit{Proc. Int. Conf. Learn. Represent. (ICLR)}, 2015.
+
+\bibitem{efron}
+B. Efron and R. J. Tibshirani, \textit{An Introduction to the Bootstrap}. New York, NY, USA: Chapman \& Hall, 1993.
+
+\end{thebibliography}
+
+\end{document}

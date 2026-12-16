@@ -161,12 +161,13 @@ def main():
     results["by_minute"]["lr"] = by_minute(yte, p, mte)
     results["training"]["lr"] = {"seconds": time.time() - t0}
 
-    seed_runs = []
+    seed_runs, mlp_preds = [], []
     for seed in MLP_CONFIG["seeds"]:
         t0 = time.time()
         model, info = train_mlp(Str, ytr, Sva, yva, seed, device)
         p = predict(model, Ste, device)
         info["seconds"] = time.time() - t0
+        mlp_preds.append(p)
         seed_runs.append({"seed": seed, "overall": metrics(yte, p),
                           "by_minute": by_minute(yte, p, mte), "training": info})
         print(f"mlp seed {seed}: {seed_runs[-1]['overall']}  {info}", flush=True)
@@ -208,6 +209,9 @@ def main():
         "platform": platform.platform(),
         "processor": platform.processor() or platform.machine(),
     }
+    # Mean MLP test predictions across seeds, for paired comparison with the GRU
+    np.savez_compressed(results_dir / "mlp_test_predictions.npz",
+                        p=np.mean(mlp_preds, axis=0), y=yte, minute=mte)
     (results_dir / "baseline_results.json").write_text(json.dumps(results, indent=2))
     print(json.dumps(results["overall"], indent=2))
 

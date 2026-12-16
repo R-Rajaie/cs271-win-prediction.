@@ -1,0 +1,38 @@
+{
+  "lr_gold": {
+    "val_logloss": 0.5389953255653381
+  },
+  "lr_all": {
+    "val_logloss": 0.5314673781394958
+  },
+  "mlp_seed0": {
+    "val_logloss": 0.528852641582489,
+    "epochs": 10,
+    "seconds": 10
+  },
+  "mlp_seed1": {
+    "val_logloss": 0.5275953412055969,
+    "epochs": 7,
+    "seconds": 3
+  },
+  "mlp_seed2": {
+    "val_logloss": 0.5271913409233093,
+    "epochs": 9,
+    "seconds": 4
+  },
+  "gru_seed0": {
+    "val_logloss": 0.5255318101456379,
+    "epochs": 12,
+    "seconds": 17
+  },
+  "gru_seed1": {
+    "val_logloss": 0.5253085177146058,
+    "epochs": 13,
+    "seconds": 18
+  },
+  "gru_seed2": {
+    "val_logloss": 0.5246551603416888,
+    "epochs": 20,
+    "seconds": 28
+  }
+}

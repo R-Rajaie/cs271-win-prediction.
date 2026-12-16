@@ -1,0 +1,78 @@
+{
+  "note": "Differences are MLP minus GRU for log loss and GRU minus MLP for AUC; positive = GRU better. Predictions are each model's mean over 3 seeds. 95% CIs from a 1000-sample bootstrap over test games.",
+  "overall": {
+    "log_loss_improvement": 0.002683982253074646,
+    "log_loss_improvement_ci95": [
+      0.0011941989281827757,
+      0.004192248614187492
+    ],
+    "auc_improvement": 0.002285924729195754,
+    "auc_improvement_ci95": [
+      0.00116681705702332,
+      0.0033747367757867045
+    ],
+    "share_of_bootstrap_samples_gru_better_log_loss": 1.0
+  },
+  "by_minute": {
+    "5": {
+      "n_games": 3170,
+      "log_loss_improvement": -0.0009576157317496836,
+      "log_loss_improvement_ci95": [
+        -0.0033019864931702614,
+        0.0016743761952966452
+      ],
+      "auc_gru": 0.6926807170403774,
+      "auc_mlp": 0.6913774270491986
+    },
+    "10": {
+      "n_games": 3170,
+      "log_loss_improvement": 0.0004969412111677229,
+      "log_loss_improvement_ci95": [
+        -0.0011220915475860238,
+        0.002027367241680622
+      ],
+      "auc_gru": 0.7828268654482458,
+      "auc_mlp": 0.7824289917933334
+    },
+    "15": {
+      "n_games": 3152,
+      "log_loss_improvement": 0.0013653410132974386,
+      "log_loss_improvement_ci95": [
+        -0.0005366665427573025,
+        0.0032919072546064854
+      ],
+      "auc_gru": 0.8501716220650614,
+      "auc_mlp": 0.8487310032995725
+    },
+    "20": {
+      "n_games": 2821,
+      "log_loss_improvement": -0.0006711668684147298,
+      "log_loss_improvement_ci95": [
+        -0.003361807204782963,
+        0.002002944704145193
+      ],
+      "auc_gru": 0.8736087192123675,
+      "auc_mlp": 0.8741345180395244
+    },
+    "25": {
+      "n_games": 2247,
+      "log_loss_improvement": 0.002659975551068783,
+      "log_loss_improvement_ci95": [
+        -0.0010096286423504353,
+        0.006413360591977835
+      ],
+      "auc_gru": 0.892970063695277,
+      "auc_mlp": 0.8907037226632519
+    },
+    "30": {
+      "n_games": 1301,
+      "log_loss_improvement": 0.009766853414475918,
+      "log_loss_improvement_ci95": [
+        0.00271463836543262,
+        0.016963347792625427
+      ],
+      "auc_gru": 0.885194624652456,
+      "auc_mlp": 0.8791587070416674
+    }
+  }
+}
