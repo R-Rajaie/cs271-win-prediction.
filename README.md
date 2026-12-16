@@ -67,7 +67,3 @@ The rebuilt dataset should have 10,255 matches and 238,939 rows, with a 7,178 / 
 ## Data license
 
 Match data comes from the Riot Games API and is subject to the [Riot Developer Portal policies](https://developer.riotgames.com/policies/general). Raw and processed match data are not redistributed in this repository; `results/test_predictions.npz` contains only match IDs, minutes, labels, tier groups and model predictions. This project isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties.
-
-## Use of external resources
-
-Anthropic's Claude Opus 5.5 wrote the data pipeline, training and evaluation code, ran the experiments, and drafted `docs/results.md` and the paper in `paper/`.
