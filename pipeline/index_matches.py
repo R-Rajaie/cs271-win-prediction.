@@ -6,7 +6,7 @@ or names are written: seed players are reduced to their tier-group labels.
 """
 import json, os, sys, time
 
-RAW = os.path.expanduser(sys.argv[1]) if len(sys.argv) > 1 else os.path.expanduser("~/mnt/lol-scraper/data/raw")
+RAW = os.path.expanduser(sys.argv[1] if len(sys.argv) > 1 else os.environ.get("LOL_RAW", "../lol-scraper/data/raw"))
 OUT = "data/interim/match_index.jsonl"
 BUDGET = float(os.environ.get("BUDGET_S", "150"))
 

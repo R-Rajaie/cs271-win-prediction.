@@ -8,7 +8,7 @@ import csv, glob, json, os, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
 from features import FEATURES, state_at
 
-RAW = os.path.expanduser("~/mnt/lol-scraper/data/raw/timelines")
+RAW = os.path.join(os.path.expanduser(os.environ.get("LOL_RAW", "../lol-scraper/data/raw")), "timelines")
 OUT = "data/interim/states"
 BUDGET = float(os.environ.get("BUDGET_S", "150"))
 MAX_MIN = 25

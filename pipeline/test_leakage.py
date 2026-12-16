@@ -9,7 +9,7 @@ import copy, csv, json, os, random, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from features import state_at
 
-RAW = os.path.expanduser("~/mnt/lol-scraper/data/raw/timelines")
+RAW = os.path.join(os.path.expanduser(os.environ.get("LOL_RAW", "../lol-scraper/data/raw")), "timelines")
 random.seed(0)
 ids = [r["match_id"] for r in csv.DictReader(open("data/interim/matches.csv"))]
 checked = 0

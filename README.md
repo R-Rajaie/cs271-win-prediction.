@@ -43,13 +43,13 @@ The GRU's advantage over the MLP is 0.0027 (95% bootstrap CI [0.0002, 0.0051]); 
 
 ## Reproducing
 
-The raw matches come from the `lol-scraper` project (Riot Games Match-V5 API, `lol-scraper/data/raw`). The pipeline scripts read them from `~/mnt/lol-scraper/data/raw` by default; `index_matches.py` also takes the raw folder as an argument. The two long passes are resumable and stop after `BUDGET_S` seconds, so run them until they report every match as done.
+The raw matches come from the `lol-scraper` project (Riot Games Match-V5 API, `lol-scraper/data/raw`). The pipeline scripts read them from `../lol-scraper/data/raw` (a `lol-scraper` folder next to this repo) by default; set the `LOL_RAW` environment variable to use another location. Run every command from the repository root. The two long passes are resumable and stop after `BUDGET_S` seconds, so run them until they report every match as done.
 
 ```
 pip install -r requirements.txt
 
 # Dataset (writes data/interim and data/processed)
-python pipeline/index_matches.py /path/to/lol-scraper/data/raw
+python pipeline/index_matches.py
 python pipeline/select_matches.py
 python pipeline/extract_states.py
 python pipeline/combine_states.py
