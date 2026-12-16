@@ -16,7 +16,7 @@ The final paper is in `paper/cs271_final_paper.pdf`.
 | MLP (2 x 64) | 0.5376 | 0.799 | 71.5% | 0.011 |
 | GRU (2 x 64) | 0.5350 | 0.801 | 71.7% | 0.006 |
 
-The GRU's advantage over the MLP is 0.0027 (95% bootstrap CI [0.0002, 0.0051]); over the all-features logistic regression it is 0.0024 (95% CI [-0.0008, 0.0054]), which is not significant. See `docs/results.md` for the full breakdown.
+The GRU's advantage over the MLP is 0.0027 (95% bootstrap CI [0.0002, 0.0051]); over the all-features logistic regression it is 0.0024 (95% CI [-0.0008, 0.0054]), which is not statistically significant. See `docs/results.md` for the full breakdown.
 
 ## Structure
 
@@ -43,7 +43,7 @@ The GRU's advantage over the MLP is 0.0027 (95% bootstrap CI [0.0002, 0.0051]); 
 
 ## Reproducing
 
-The raw matches come from the `lol-scraper` project (Riot Games Match-V5 API, `lol-scraper/data/raw`). The pipeline scripts read them from `~/mnt/lol-scraper/data/raw` by default; `index_matches.py` also takes the raw folder as an argument. The two long passes are resumable and stop after `BUDGET_S` seconds, so run them until they report every match done.
+The raw matches come from the `lol-scraper` project (Riot Games Match-V5 API, `lol-scraper/data/raw`). The pipeline scripts read them from `~/mnt/lol-scraper/data/raw` by default; `index_matches.py` also takes the raw folder as an argument. The two long passes are resumable and stop after `BUDGET_S` seconds, so run them until they report every match as done.
 
 ```
 pip install -r requirements.txt
